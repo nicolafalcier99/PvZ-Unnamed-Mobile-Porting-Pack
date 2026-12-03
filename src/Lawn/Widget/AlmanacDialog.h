@@ -23,6 +23,7 @@
 #define __ALMANACDIALOG_H__
 
 #include "LawnDialog.h"
+#include "Mod/AlmanacTouch.h" // PVZU: touch state (buttons, text scroll, hold-for-info)
 #include <array>
 #include <memory>
 
@@ -68,6 +69,7 @@ public:
 	std::unique_ptr<Zombie>		mZombie;
 	std::array<std::unique_ptr<Zombie>, 400>	mZombiePerfTest;
 	bool						mPvzuModPage = false; // PVZU: the plants page shows Unnamed's 26 mod plants (feature modAlmanac)
+	pvzu::AlmanacTouchState		mPvzu; // PVZU: tap targets, scrolling text and hold-for-info (Mod/AlmanacTouch.h)
 
 public:
 	AlmanacDialog(LawnApp* theApp);
@@ -92,6 +94,8 @@ public:
 	ZombieType					ZombieHitTest(int x, int y);
 	void						MouseUp(int x, int y, int theClickCount) override;
 	void						MouseDown(int x, int y, int theClickCount) override;
+	void						MouseDrag(int x, int y) override; // PVZU: scrolls the text box
+	void						MouseWheel(int theDelta) override; // PVZU
 	void						KeyDown(KeyCode theKey) override;
 //	virtual void				KeyChar(char theChar);
 
@@ -100,6 +104,14 @@ public:
 	void				ShowZombie(ZombieType theZombieType);
 };
 extern bool gZombieDefeated[NUM_ZOMBIE_TYPES];
+
+// PVZU: the Almanac's zombie rules and window drawing without a dialog, for the seed chooser's hold-for-info panel
+// (Mod/Engine/AlmanacTouch.h). The dialog's own members call these.
+bool					AlmanacZombieHasSilhouette(LawnApp* theApp, ZombieType theZombieType);
+bool					AlmanacZombieHasDescription(LawnApp* theApp, ZombieType theZombieType);
+// One zombie window of the grid (frame, zombie, glass) with its corner at (theX, theY), drawn theScale times its size
+// (1 = vanilla's 76 px). The frame images are skipped while the Almanac's pictures are not loaded.
+void					AlmanacDrawZombieWindow(LawnApp* theApp, Sexy::Graphics* g, ZombieType theZombieType, int theX, int theY, float theScale, bool theHover, bool theSilhouette);
 
 void					AlmanacInitForPlayer();
 void					AlmanacPlayerDefeatedZombie(ZombieType theZombieType);

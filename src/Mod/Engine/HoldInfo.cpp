@@ -128,10 +128,11 @@ std::pair<std::string, std::string> StatsText(SeedChooserScreen* theScreen, Seed
 // The plant's Almanac text (the pack's page for a mod plant): it already says what the tooltip says, in full (Mac
 // check 2026-11-24: with both, Snow Pea and Mystic-Ice Shooter said it twice). The tooltip only when there is no page.
 std::string BodyText(SeedType theInfo) {
-	std::string aPage = IsModSeed(theInfo) ? ModAlmanacPageText(theInfo)
-		: Translated(std::format("[{}_DESCRIPTION]", GetPlantDefinition(theInfo).mPlantName));
-	if (!aPage.empty() && aPage.front() == '[')
-		aPage.clear(); // no such string
+	std::string aPage;
+	if (IsModSeed(theInfo))
+		aPage = ModAlmanacPageText(theInfo);
+	else if (const std::string aKey = std::format("[{}_DESCRIPTION]", GetPlantDefinition(theInfo).mPlantName); PvzpStringListExists(aKey))
+		aPage = Translated(aKey); // PVZU 2026-12-01: a missing string comes back as "<Missing KEY>" (the old test looked for '[' and showed it)
 	return "{NORMAL}" + (aPage.empty() ? Translated(Plant::GetToolTip(theInfo)) : aPage);
 }
 
@@ -181,6 +182,12 @@ void ChooserHoldUpdate(SeedChooserScreen* theScreen) {
 bool ChooserSmallToolTipShown(SeedChooserScreen* theScreen) { return !TouchPress() || VanillaInput(theScreen->mApp); }
 
 void ChooserHoldReset() { gHold = Hold{}; }
+
+int HoldBodyMeasure(std::string_view theText) { return BodyMeasure(theText); }
+int HoldBodyLineHeight() { return BodyFont()->GetLineSpacing(); }
+void DrawHoldLines(Sexy::Graphics* g, const std::vector<InfoLine>& theLines, int x, int y, float theScale, bool theOnStone) {
+	DrawLines(g, theLines, x, y, theScale, theOnStone);
+}
 
 void DrawChooserHoldInfo(SeedChooserScreen* theScreen, Sexy::Graphics* g) {
 	if (!gHold.press.PanelShown())

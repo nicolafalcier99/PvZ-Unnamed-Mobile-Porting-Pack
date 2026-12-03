@@ -22,6 +22,7 @@
 #include "Mod/Engine/WideScreen.h" // PVZU
 #include "Mod/Engine/ModAlmanac.h" // PVZU: pages for the 26 mod plants (feature modAlmanac)
 #include "Mod/Engine/World7EliteZombies.h" // PVZU: 33 zombies, ZomBotany names (Plan 7 Task 2)
+#include "Mod/Engine/AlmanacTouch.h" // PVZU: touch buttons, scrolling text, hold-for-info (2026-12-01)
 #include <format>
 #include "../Board.h"
 #include "../Plant.h"
@@ -40,6 +41,119 @@
 #include "widget/WidgetManager.h"
 
 bool gZombieDefeated[NUM_ZOMBIE_TYPES] = { false };
+
+// PVZU: the Almanac's rules for the Yeti silhouette and for a zombie's description, as free functions: the seed
+// chooser's hold-for-info panel needs them without a dialog. (Vanilla's bodies, moved here unchanged.)
+bool AlmanacZombieHasSilhouette(LawnApp* theApp, ZombieType theZombieType)
+{
+	// only the Yeti can be a silhouette, and not once it can spawn
+	if (theZombieType != ZombieType::ZOMBIE_YETI || theApp->CanSpawnYetis())
+		return false;
+
+	// the silhouette shows once adventure is finished or the Yeti's debut level is passed
+	return theApp->HasFinishedAdventure() || theApp->mPlayerInfo->GetLevel() > GetZombieDefinition(ZombieType::ZOMBIE_YETI).mStartingLevel;
+}
+
+bool AlmanacZombieHasDescription(LawnApp* theApp, ZombieType theZombieType)
+{
+	int aLevel = theApp->mPlayerInfo->GetLevel();
+	int aStart = GetZombieDefinition(theZombieType).mStartingLevel;
+
+	if (theZombieType == ZombieType::ZOMBIE_YETI)
+	{
+		// no description until the Yeti can spawn
+		if (!theApp->CanSpawnYetis())
+			return false;
+		// from the third playthrough on, the description always shows
+		if (theApp->mPlayerInfo->mFinishedAdventure >= 2)
+			return true;
+	}
+	// other zombies always show their description once adventure is finished
+	else if (theApp->HasFinishedAdventure())
+		return true;
+
+	// otherwise require reaching the zombie's debut level, plus passing it or defeating the zombie
+	return aStart <= aLevel && (aStart != aLevel || gZombieDefeated[theZombieType]);
+}
+
+// PVZU: one zombie window of the grid, moved out of AlmanacDialog::DrawZombies (the drawing is vanilla's, with the
+// Unnamed scale). theHover: the lit window under the pointer. The frame images are skipped while the Almanac's pictures
+// are not loaded (the seed chooser draws a window too, and it does not load them).
+void AlmanacDrawZombieWindow(LawnApp* theApp, Sexy::Graphics* g, ZombieType aZombieType, int aPosX, int aPosY, float aPvzuScale, bool theHover, bool theSilhouette)
+{
+	Graphics aPvzuCell(*g);
+	aPvzuCell.SetScale(aPvzuScale, aPvzuScale, static_cast<float>(aPosX), static_cast<float>(aPosY));
+	Graphics* gw = &aPvzuCell; // draws the window images
+	if (Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW)
+	{
+		gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW, aPosX, aPosY);
+		if (theHover)
+		{
+			gw->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
+			gw->SetColor(Color(255, 255, 255, 48));
+			gw->SetColorizeImages(true);
+			gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW, aPosX, aPosY);
+			gw->SetDrawMode(Graphics::DRAWMODE_NORMAL);
+			gw->SetColorizeImages(false);
+		}
+	}
+
+	ZombieType aZombieTypeToDraw = aZombieType;
+	Graphics aZombieGraphics = Graphics(*g);
+	const float s = aPvzuScale;
+	aZombieGraphics.SetClipRect(aPosX + static_cast<int>(2 * s), aPosY + static_cast<int>(2 * s), static_cast<int>(72 * s), static_cast<int>(72 * s));
+	aZombieGraphics.TranslateF(aPosX + 1 * s, aPosY - 6 * s);
+	aZombieGraphics.mScaleX = 0.5f * s;
+	aZombieGraphics.mScaleY = 0.5f * s;
+	const float aPvzuTx = aZombieGraphics.mTransX, aPvzuTy = aZombieGraphics.mTransY;
+	switch (aZombieType)
+	{
+	case ZombieType::ZOMBIE_POLEVAULTER:
+		aZombieGraphics.TranslateF(2, -3);
+		aZombieTypeToDraw = ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE;		break;
+	case ZombieType::ZOMBIE_FLAG:			aZombieGraphics.TranslateF(2, 10);	break;
+	case ZombieType::ZOMBIE_TRAFFIC_CONE:	aZombieGraphics.TranslateF(0, 12);	break;
+	case ZombieType::ZOMBIE_PAIL:			aZombieGraphics.TranslateF(0, 9);		break;
+	case ZombieType::ZOMBIE_FOOTBALL:		aZombieGraphics.TranslateF(-15, -1);	break;
+	case ZombieType::ZOMBIE_ZAMBONI:		aZombieGraphics.TranslateF(0, 3);		break;
+	case ZombieType::ZOMBIE_DOLPHIN_RIDER:	aZombieGraphics.TranslateF(-2, -10);	break;
+	case ZombieType::ZOMBIE_POGO:			aZombieGraphics.TranslateF(0, -3);	break;
+	case ZombieType::ZOMBIE_GARGANTUAR:		aZombieGraphics.TranslateF(15, 17);	break;
+	case ZombieType::ZOMBIE_IMP:			aZombieGraphics.TranslateF(-8, -7);	break;
+	case ZombieType::ZOMBIE_BUNGEE:			aZombieGraphics.TranslateF(-4, 3);	break;
+	case ZombieType::ZOMBIE_DANCER:			aZombieGraphics.TranslateF(0, 15);	break;
+	case ZombieType::ZOMBIE_BACKUP_DANCER:	aZombieGraphics.TranslateF(-4, 20);	break;
+	case ZombieType::ZOMBIE_SNORKEL:		aZombieGraphics.TranslateF(-10, 0);	break;
+	case ZombieType::ZOMBIE_YETI:			aZombieGraphics.TranslateF(0, 4);		break;
+	case ZombieType::ZOMBIE_CATAPULT:		aZombieGraphics.TranslateF(-24, -1);	break;
+	case ZombieType::ZOMBIE_BOBSLED:		aZombieGraphics.TranslateF(0, -8);	break;
+	case ZombieType::ZOMBIE_LADDER:			aZombieGraphics.TranslateF(0, -3);	break;
+	default: break;
+	}
+	aZombieGraphics.mTransX = aPvzuTx + (aZombieGraphics.mTransX - aPvzuTx) * s; // per-type offsets scaled
+	aZombieGraphics.mTransY = aPvzuTy + (aZombieGraphics.mTransY - aPvzuTy) * s;
+	if (theSilhouette)
+	{
+		aZombieGraphics.SetColor(Color(0, 0, 0, 40));
+		aZombieGraphics.SetColorizeImages(true);
+	}
+	theApp->mReanimatorCache->DrawCachedZombie(&aZombieGraphics, 0, 0, aZombieTypeToDraw);
+	aZombieGraphics.SetColorizeImages(false);
+
+	if (Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW2)
+	{
+		gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW2, aPosX, aPosY);
+		if (theHover)
+		{
+			gw->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
+			gw->SetColor(Color(255, 255, 255, 48));
+			gw->SetColorizeImages(true);
+			gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW2, aPosX, aPosY);
+			gw->SetDrawMode(Graphics::DRAWMODE_NORMAL);
+			gw->SetColorizeImages(false);
+		}
+	}
+}
 
 AlmanacDialog::AlmanacDialog(LawnApp* theApp) : LawnDialog(theApp, DIALOG_ALMANAC, true, theApp->GetString("ALMANAC_HEADER", "Almanac"), "", "", BUTTONS_NONE)
 {
@@ -142,6 +256,7 @@ void AlmanacDialog::RemovedFromManager(WidgetManager* theWidgetManager)
 void AlmanacDialog::SetupPlant()
 {
 	ClearPlantsAndZombies();
+	pvzu::engine::AlmanacTouchReset(this); // PVZU: the text starts at its top again
 
 	const SeedType aPvzuSeed = pvzu::engine::ModAlmanacBaseSeed(mSelectedSeed); // PVZU: a mod plant shows its base plant
 	float aPosX = ALMANAC_PLANT_POSITION_X;
@@ -164,6 +279,7 @@ void AlmanacDialog::SetupPlant()
 void AlmanacDialog::SetupZombie()
 {
 	ClearPlantsAndZombies();
+	pvzu::engine::AlmanacTouchReset(this); // PVZU
 
 	mZombie = std::make_unique<Zombie>();
 	mZombie->mBoard = nullptr;
@@ -176,6 +292,7 @@ void AlmanacDialog::SetPage(AlmanacPage thePage)
 {
 	mOpenPage = thePage;
 	ClearPlantsAndZombies();
+	pvzu::engine::AlmanacTouchReset(this); // PVZU
 
 	if (mOpenPage == AlmanacPage::ALMANAC_PAGE_INDEX)
 	{
@@ -238,11 +355,13 @@ void AlmanacDialog::Update()
 		}
 	}
 
-	int aMouseX = mApp->mWidgetManager->mLastMouseX;
-	int aMouseY = mApp->mWidgetManager->mLastMouseY;
+	pvzu::engine::AlmanacTouchUpdate(this); // PVZU: hold-for-info timing
+	// PVZU: the dialog is centred on a wide screen: its hit tests want its own coordinates (vanilla's mX was 0)
+	int aMouseX = mApp->mWidgetManager->mLastMouseX - mX;
+	int aMouseY = mApp->mWidgetManager->mLastMouseY - mY;
 	if (SeedHitTest(aMouseX, aMouseY) != SeedType::SEED_NONE || ZombieHitTest(aMouseX, aMouseY) != ZombieType::ZOMBIE_INVALID ||
 		mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver() || mPlantButton->IsMouseOver() || mZombieButton->IsMouseOver() ||
-		pvzu::engine::ModAlmanacOverButton(this, aMouseX, aMouseY)) // PVZU
+		pvzu::engine::ModAlmanacOverButton(this, aMouseX + mX, aMouseY + mY)) // PVZU (it takes screen coordinates)
 	{
 		mApp->SetCursor(CURSOR_HAND);
 	}
@@ -285,7 +404,7 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	g->DrawImage(Sexy::IMAGE_ALMANAC_PLANTBACK, 0, 0);
 	PvzpDrawString(g, "[SUBURBAN_ALMANAC_PLANTS]", BOARD_WIDTH / 2, 48, Sexy::FONT_HOUSEOFTERROR20, Color(213, 159, 43), DrawStringJustification::DS_ALIGN_CENTER);
 
-	SeedType aSeedMouseOn = SeedHitTest(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
+	SeedType aSeedMouseOn = SeedHitTest(mApp->mWidgetManager->mLastMouseX - mX, mApp->mWidgetManager->mLastMouseY - mY); // PVZU: dialog coordinates
 	const bool aPvzuModGrid = pvzu::engine::DrawModAlmanacGrid(this, g); // PVZU: the mod plants' grid instead
 	for (SeedType aSeedType = SeedType::SEED_PEASHOOTER; aSeedType < NUM_ALMANAC_SEEDS && !aPvzuModGrid; aSeedType = (SeedType)(aSeedType + 1)) // PVZU: && !aPvzuModGrid
 	{
@@ -346,7 +465,8 @@ void AlmanacDialog::DrawPlants(Graphics* g)
 	std::string aName = Plant::GetNameString(mSelectedSeed, SEED_NONE);
 	std::string aDescriptionName = std::format("[{}_DESCRIPTION]", aPlantDef.mPlantName);
 	PvzpDrawString(g, aName, 617, 288, Sexy::FONT_DWARVENTODCRAFT18YELLOW, Color::White, DS_ALIGN_CENTER);
-	PvzpDrawStringWrapped(g, aDescriptionName, Rect(485, 309, 258, 230), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), DS_ALIGN_LEFT);
+	// PVZU: vanilla's box (485, 309, 258 x 230) ran down over the cost line (y 520): 205 tall, and a longer text scrolls
+	pvzu::engine::DrawAlmanacText(this, g, aDescriptionName, Rect(485, 309, 258, 205), DS_ALIGN_LEFT);
 
 	if (mSelectedSeed != SeedType::SEED_IMITATER)
 	{
@@ -368,86 +488,23 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 	g->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEBACK, 0, 0);
 	PvzpDrawString(g, "[SUBURBAN_ALMANAC_ZOMBIES]", BOARD_WIDTH / 2, 54, Sexy::FONT_DWARVENTODCRAFT24, Color(0, 196, 0), DS_ALIGN_CENTER);
 
-	ZombieType aZombieMouseOn = ZombieHitTest(mApp->mWidgetManager->mLastMouseX, mApp->mWidgetManager->mLastMouseY);
+	ZombieType aZombieMouseOn = ZombieHitTest(mApp->mWidgetManager->mLastMouseX - mX, mApp->mWidgetManager->mLastMouseY - mY); // PVZU: dialog coordinates
 	for (int i = 0; i < pvzu::engine::AlmanacZombieCount(NUM_ALMANAC_ZOMBIES); i++) // PVZU: 33 in Unnamed
 	{
 		ZombieType aZombieType = GetZombieType(i);
 		int aPosX, aPosY;
 		GetZombiePosition(aZombieType, aPosX, aPosY);
 		const float aPvzuScale = pvzu::engine::AlmanacWindowScale(); // PVZU: smaller windows for 33 zombies (1 = vanilla)
-		Graphics aPvzuCell(*g); // PVZU
-		aPvzuCell.SetScale(aPvzuScale, aPvzuScale, static_cast<float>(aPosX), static_cast<float>(aPosY)); // PVZU
-		Graphics* gw = &aPvzuCell; // PVZU: draws the window images
 		if (aZombieType != ZombieType::ZOMBIE_INVALID)
 		{
 			if (!ZombieIsShown(aZombieType))
-				gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEBLANK, aPosX, aPosY);
-			else
 			{
-				gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW, aPosX, aPosY);
-				if (aZombieType == aZombieMouseOn)
-				{
-					gw->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
-					gw->SetColor(Color(255, 255, 255, 48));
-					gw->SetColorizeImages(true);
-					gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW, aPosX, aPosY);
-					gw->SetDrawMode(Graphics::DRAWMODE_NORMAL);
-					gw->SetColorizeImages(false);
-				}
-
-				ZombieType aZombieTypeToDraw = aZombieType;
-				Graphics aZombieGraphics = Graphics(*g);
-				const float s = aPvzuScale; // PVZU
-				aZombieGraphics.SetClipRect(aPosX + static_cast<int>(2 * s), aPosY + static_cast<int>(2 * s), static_cast<int>(72 * s), static_cast<int>(72 * s)); // PVZU: scaled
-				aZombieGraphics.TranslateF(aPosX + 1 * s, aPosY - 6 * s); // PVZU: scaled (vanilla Translate(aPosX + 1, aPosY - 6))
-				aZombieGraphics.mScaleX = 0.5f * s; // PVZU: scaled
-				aZombieGraphics.mScaleY = 0.5f * s; // PVZU: scaled
-				const float aPvzuTx = aZombieGraphics.mTransX, aPvzuTy = aZombieGraphics.mTransY; // PVZU
-				switch (aZombieType)
-				{
-				case ZombieType::ZOMBIE_POLEVAULTER:
-					aZombieGraphics.TranslateF(2, -3);
-					aZombieTypeToDraw = ZombieType::ZOMBIE_CACHED_POLEVAULTER_WITH_POLE;		break;
-				case ZombieType::ZOMBIE_FLAG:			aZombieGraphics.TranslateF(2, 10);	break;
-				case ZombieType::ZOMBIE_TRAFFIC_CONE:	aZombieGraphics.TranslateF(0, 12);	break;
-				case ZombieType::ZOMBIE_PAIL:			aZombieGraphics.TranslateF(0, 9);		break;
-				case ZombieType::ZOMBIE_FOOTBALL:		aZombieGraphics.TranslateF(-15, -1);	break;
-				case ZombieType::ZOMBIE_ZAMBONI:		aZombieGraphics.TranslateF(0, 3);		break;
-				case ZombieType::ZOMBIE_DOLPHIN_RIDER:	aZombieGraphics.TranslateF(-2, -10);	break;
-				case ZombieType::ZOMBIE_POGO:			aZombieGraphics.TranslateF(0, -3);	break;
-				case ZombieType::ZOMBIE_GARGANTUAR:		aZombieGraphics.TranslateF(15, 17);	break;
-				case ZombieType::ZOMBIE_IMP:			aZombieGraphics.TranslateF(-8, -7);	break;
-				case ZombieType::ZOMBIE_BUNGEE:			aZombieGraphics.TranslateF(-4, 3);	break;
-				case ZombieType::ZOMBIE_DANCER:			aZombieGraphics.TranslateF(0, 15);	break;
-				case ZombieType::ZOMBIE_BACKUP_DANCER:	aZombieGraphics.TranslateF(-4, 20);	break;
-				case ZombieType::ZOMBIE_SNORKEL:		aZombieGraphics.TranslateF(-10, 0);	break;
-				case ZombieType::ZOMBIE_YETI:			aZombieGraphics.TranslateF(0, 4);		break;
-				case ZombieType::ZOMBIE_CATAPULT:		aZombieGraphics.TranslateF(-24, -1);	break;
-				case ZombieType::ZOMBIE_BOBSLED:		aZombieGraphics.TranslateF(0, -8);	break;
-				case ZombieType::ZOMBIE_LADDER:			aZombieGraphics.TranslateF(0, -3);	break;
-				default: break;
-				}
-				aZombieGraphics.mTransX = aPvzuTx + (aZombieGraphics.mTransX - aPvzuTx) * s; // PVZU: per-type offsets scaled
-				aZombieGraphics.mTransY = aPvzuTy + (aZombieGraphics.mTransY - aPvzuTy) * s; // PVZU
-				if (ZombieHasSilhouette(aZombieType))
-				{
-					aZombieGraphics.SetColor(Color(0, 0, 0, 40));
-					aZombieGraphics.SetColorizeImages(true);
-				}
-				mApp->mReanimatorCache->DrawCachedZombie(&aZombieGraphics, 0, 0, aZombieTypeToDraw);
-				aZombieGraphics.SetColorizeImages(false);
-
-				gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW2, aPosX, aPosY); // PVZU: gw
-				if (aZombieType == aZombieMouseOn)
-				{
-					gw->SetDrawMode(Graphics::DRAWMODE_ADDITIVE);
-					gw->SetColor(Color(255, 255, 255, 48));
-					gw->SetColorizeImages(true);
-					gw->DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEWINDOW2, aPosX, aPosY);
-					gw->SetDrawMode(Graphics::DRAWMODE_NORMAL);
-					gw->SetColorizeImages(false);
-				}
+				Graphics aPvzuCell(*g); // PVZU
+				aPvzuCell.SetScale(aPvzuScale, aPvzuScale, static_cast<float>(aPosX), static_cast<float>(aPosY)); // PVZU
+				aPvzuCell.DrawImage(Sexy::IMAGE_ALMANAC_ZOMBIEBLANK, aPosX, aPosY);
 			}
+			else
+				AlmanacDrawZombieWindow(mApp, g, aZombieType, aPosX, aPosY, aPvzuScale, aZombieType == aZombieMouseOn, ZombieHasSilhouette(aZombieType)); // PVZU: vanilla's window drawing, moved out (unchanged)
 		}
 	}
 
@@ -510,7 +567,8 @@ void AlmanacDialog::DrawZombies(Graphics* g)
 		}
 	}
 	// todo: fix stuff that have another formatter after them, ex: "{KEYWORD}Weakness:{STAT} fume-shroom{METAL} and magnet-shroom{KEYWORD}" (magnet-shroom will show with the {KEYWORD} colors)
-	PvzpDrawStringWrapped(g, aDescription, Rect(484, mSelectedZombie == ZombieType::ZOMBIE_ZAMBONI ? 372 : 377, 258, 170), Sexy::FONT_BRIANNETOD12, Color(40, 50, 90), aAlign);
+	// PVZU: clipped to the card, a longer text scrolls (vanilla let it run out of the box)
+	pvzu::engine::DrawAlmanacText(this, g, aDescription, Rect(484, mSelectedZombie == ZombieType::ZOMBIE_ZAMBONI ? 372 : 377, 258, 170), aAlign);
 }
 
 void AlmanacDialog::Draw(Graphics* g)
@@ -537,6 +595,7 @@ void AlmanacDialog::Draw(Graphics* g)
 	mPlantButton->Draw(g);
 	mZombieButton->Draw(g);
 	pvzu::engine::DrawModAlmanacButton(this, g); // PVZU: "More plants" / "First plants"
+	pvzu::engine::DrawAlmanacTouch(this, g); // PVZU: touch hold-for-info panel, over everything
 }
 
 void AlmanacDialog::GetSeedPosition(SeedType theSeedType, int& x, int& y)
@@ -556,6 +615,10 @@ SeedType AlmanacDialog::SeedHitTest(int x, int y)
 		return aPvzuSeed;
 	if (mMouseVisible && mOpenPage == AlmanacPage::ALMANAC_PAGE_PLANTS)
 	{
+		// PVZU: the packets as finger-sized tap cells with no dead strips between them (Mod/AlmanacTouch.h); vanilla's
+		// exact packet rectangles are inside them
+		std::vector<pvzu::HitRect> aPvzuCells;
+		std::vector<SeedType> aPvzuSeeds;
 		for (SeedType aSeedType = SeedType::SEED_PEASHOOTER; aSeedType < NUM_ALMANAC_SEEDS; aSeedType = (SeedType)(aSeedType + 1))
 		{
 			if (mApp->HasSeedType(aSeedType))
@@ -563,21 +626,19 @@ SeedType AlmanacDialog::SeedHitTest(int x, int y)
 				int aSeedX, aSeedY;
 				GetSeedPosition(aSeedType, aSeedX, aSeedY);
 				Rect aSeedRect = aSeedType == SeedType::SEED_IMITATER ? Rect(aSeedX, aSeedY, 34, 46) : Rect(aSeedX, aSeedY, SEED_PACKET_WIDTH, SEED_PACKET_HEIGHT);
-				if (aSeedRect.Contains(x, y)) return aSeedType;
+				aPvzuCells.push_back({aSeedRect.mX, aSeedRect.mY, aSeedRect.mWidth, aSeedRect.mHeight});
+				aPvzuSeeds.push_back(aSeedType);
 			}
 		}
+		if (const int aPvzuCell = pvzu::AlmanacCellAt(aPvzuCells, x, y); aPvzuCell >= 0)
+			return aPvzuSeeds[aPvzuCell];
 	}
 	return SeedType::SEED_NONE;
 }
 
 bool AlmanacDialog::ZombieHasSilhouette(ZombieType theZombieType)
 {
-	// only the Yeti can be a silhouette, and not once it can spawn
-	if (theZombieType != ZombieType::ZOMBIE_YETI || mApp->CanSpawnYetis())
-		return false;
-
-	// the silhouette shows once adventure is finished or the Yeti's debut level is passed
-	return mApp->HasFinishedAdventure() || mApp->mPlayerInfo->GetLevel() > GetZombieDefinition(ZombieType::ZOMBIE_YETI).mStartingLevel;
+	return AlmanacZombieHasSilhouette(mApp, theZombieType); // PVZU: vanilla's rule, now a free function (the seed chooser uses it too)
 }
 
 bool AlmanacDialog::ZombieIsShown(ZombieType theZombieType)
@@ -608,24 +669,7 @@ bool AlmanacDialog::ZombieIsShown(ZombieType theZombieType)
 
 bool AlmanacDialog::ZombieHasDescription(ZombieType theZombieType)
 {
-	int aLevel = mApp->mPlayerInfo->GetLevel();
-	int aStart = GetZombieDefinition(theZombieType).mStartingLevel;
-
-	if (theZombieType == ZombieType::ZOMBIE_YETI)
-	{
-		// no description until the Yeti can spawn
-		if (!mApp->CanSpawnYetis())
-			return false;
-		// from the third playthrough on, the description always shows
-		if (mApp->mPlayerInfo->mFinishedAdventure >= 2)
-			return true;
-	}
-	// other zombies always show their description once adventure is finished
-	else if (mApp->HasFinishedAdventure())
-		return true;
-
-	// otherwise require reaching the zombie's debut level, plus passing it or defeating the zombie
-	return aStart <= aLevel && (aStart != aLevel || gZombieDefeated[theZombieType]);
+	return AlmanacZombieHasDescription(mApp, theZombieType); // PVZU: vanilla's rule, now a free function
 }
 
 void AlmanacDialog::GetZombiePosition(ZombieType theZombieType, int& x, int& y)
@@ -645,6 +689,8 @@ ZombieType AlmanacDialog::ZombieHitTest(int x, int y)
 {
 	if (mMouseVisible && mOpenPage == AlmanacPage::ALMANAC_PAGE_ZOMBIES)
 	{
+		std::vector<pvzu::HitRect> aPvzuCells; // PVZU: finger-sized tap cells (Mod/AlmanacTouch.h), as for the packets
+		std::vector<ZombieType> aPvzuTypes;
 		for (int i = 0; i < pvzu::engine::AlmanacZombieCount(NUM_ALMANAC_ZOMBIES); i++) // PVZU: 33 in Unnamed
 		{
 			ZombieType aZombieType = GetZombieType(i);
@@ -653,16 +699,20 @@ ZombieType AlmanacDialog::ZombieHitTest(int x, int y)
 				int aZombieX, aZombieY;
 				GetZombiePosition(aZombieType, aZombieX, aZombieY);
 				const int aPvzuSize = static_cast<int>(76 * pvzu::engine::AlmanacWindowScale() + 0.5f); // PVZU: vanilla 76
-				if (Rect(aZombieX, aZombieY, aPvzuSize, aPvzuSize).Contains(x, y))
-					return aZombieType;
+				aPvzuCells.push_back({aZombieX, aZombieY, aPvzuSize, aPvzuSize});
+				aPvzuTypes.push_back(aZombieType);
 			}
 		}
+		if (const int aPvzuCell = pvzu::AlmanacCellAt(aPvzuCells, x, y); aPvzuCell >= 0)
+			return aPvzuTypes[aPvzuCell];
 	}
 	return ZombieType::ZOMBIE_INVALID;
 }
 
 void AlmanacDialog::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, [[maybe_unused]] int theClickCount)
 {
+	if (pvzu::engine::AlmanacTouchUp(this, x, y)) // PVZU: a tap on a button, the end of a scroll, a held packet or window
+		return; // (a tap on Close has killed the dialog: touch nothing of it)
 	if (mPlantButton->IsMouseOver())		SetPage(ALMANAC_PAGE_PLANTS);
 	else if (mZombieButton->IsMouseOver())	SetPage(ALMANAC_PAGE_ZOMBIES);
 	else if (mCloseButton->IsMouseOver())	mApp->KillAlmanacDialog();
@@ -672,6 +722,8 @@ void AlmanacDialog::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, [[ma
 void AlmanacDialog::MouseDown(int x, int y, [[maybe_unused]] int theClickCount)
 {
 	if (pvzu::engine::ModAlmanacMouseDown(this, x, y)) // PVZU: "More plants" button
+		return;
+	if (pvzu::engine::AlmanacTouchDown(this, x, y)) // PVZU: a button (found by where the finger went down, not by hover), the text box, a held cell
 		return;
 	if (mPlantButton->IsMouseOver() || mCloseButton->IsMouseOver() || mIndexButton->IsMouseOver())
 		mApp->PlaySample(Sexy::SOUND_TAP);
@@ -692,6 +744,16 @@ void AlmanacDialog::MouseDown(int x, int y, [[maybe_unused]] int theClickCount)
 		SetupZombie();
 		mApp->PlaySample(Sexy::SOUND_TAP);
 	}
+}
+
+void AlmanacDialog::MouseDrag(int x, int y) // PVZU
+{
+	pvzu::engine::AlmanacTouchDrag(this, x, y);
+}
+
+void AlmanacDialog::MouseWheel(int theDelta) // PVZU
+{
+	pvzu::engine::AlmanacTouchWheel(this, theDelta);
 }
 
 void AlmanacDialog::KeyDown(KeyCode theKey)

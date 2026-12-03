@@ -48,6 +48,7 @@
 #include "widget/WidgetManager.h"
 #include "Mod/Engine/ModesVanilla.h" // PVZU
 #include "Mod/Engine/HoldInfo.h" // PVZU: touch hold-for-info panel
+#include "Mod/Engine/AlmanacTouch.h" // PVZU: touch Almanac, and hold-for-info on a zombie
 #include <algorithm>
 
 SeedChooserScreen::SeedChooserScreen()
@@ -66,6 +67,7 @@ SeedChooserScreen::SeedChooserScreen()
 	mToolTip->mMaxLinesWidth = mApp->GetInteger("SEED_CHOOSER_SCREEN_TOOL_TIP_MAX_LINE_WIDTH", 0);
 	mToolTipSeed = -1;
 	pvzu::engine::ChooserHoldReset(); // PVZU: touch hold-for-info panel
+	pvzu::engine::ChooserZombieHoldReset(); // PVZU: the same for the lawn preview's zombies
 
 	mStartButton = std::make_unique<GameButton>(SeedChooserScreen::SeedChooserScreen_Start);
 	mStartButton->SetLabel("[LETS_ROCK_BUTTON]"); // the localization key name is wrong
@@ -451,6 +453,7 @@ void SeedChooserScreen::Draw(Graphics* g)
 	if (pvzu::engine::ChooserSmallToolTipShown(this)) // PVZU: a finger gets the big panel instead
 		mToolTip->Draw(g);
 	pvzu::engine::DrawChooserHoldInfo(this, g); // PVZU: touch hold-for-info panel, over everything
+	pvzu::engine::DrawChooserZombieHoldInfo(this, g); // PVZU: and for a zombie
 }
 
 void SeedChooserScreen::UpdateViewLawn()
@@ -566,6 +569,7 @@ void SeedChooserScreen::Update()
 
 	ShowToolTip();
 	pvzu::engine::ChooserHoldUpdate(this); // PVZU: touch hold-for-info panel
+	pvzu::engine::ChooserZombieHoldUpdate(this); // PVZU: and for a zombie
 	mStartButton->Update();
 	mRandomButton->Update();
 	mViewLawnButton->Update();
@@ -980,6 +984,13 @@ void SeedChooserScreen::MouseUp([[maybe_unused]] int x, [[maybe_unused]] int y, 
 	if (pvzu::engine::OptionsMenuUp()) // PVZU: the release of a long press on Menu (it opened the Unnamed options)
 		return;
 	pvzu::engine::ChooserHoldUp(this, x, y); // PVZU: touch: a quick tap picks on the lift (vanilla's press replayed), a hold changes nothing
+	if (ZombieType aPvzuZombie = ZOMBIE_INVALID; pvzu::engine::ChooserZombieHoldUp(this, x, y, &aPvzuZombie)) // PVZU: touch on a zombie: a quick tap opens its Almanac page (vanilla's press, on the lift)
+	{
+		mApp->PlaySample(Sexy::SOUND_TAP);
+		mApp->DoAlmanacDialog(SEED_NONE, aPvzuZombie)->WaitForResult(true);
+		mApp->mMusic->MakeSureMusicIsPlaying(MUSIC_TUNE_CHOOSE_YOUR_SEEDS);
+		return;
+	}
 	if (theClickCount == 1)
 	{
 		if (mMenuButton->IsMouseOver()) ButtonDepress(SeedChooserScreen::SeedChooserScreen_Menu);
@@ -1060,6 +1071,8 @@ void SeedChooserScreen::MouseDown(int x, int y, int theClickCount)
 			Zombie* aZombie = mBoard->ZombieHitTest(x - mBoard->mX, y - mBoard->mY);
 			if (aZombie && aZombie->mFromWave == Zombie::ZOMBIE_WAVE_CUTSCENE && aZombie->mZombieType != ZOMBIE_REDEYE_GARGANTUAR)
 			{
+				if (pvzu::engine::ChooserZombieHoldDown(this, aZombie->mZombieType, x, y, theClickCount)) // PVZU: touch: decided on the lift (tap opens the Almanac, hold shows the panel)
+					return;
 				mApp->PlaySample(Sexy::SOUND_TAP);
 				mApp->DoAlmanacDialog(SEED_NONE, aZombie->mZombieType)->WaitForResult(true);
 				mApp->mMusic->MakeSureMusicIsPlaying(MUSIC_TUNE_CHOOSE_YOUR_SEEDS);

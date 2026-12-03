@@ -11,6 +11,10 @@
 #pragma once
 
 #include "ConstEnums.h"
+#include "Mod/HoldInfo.h"
+
+#include <string_view>
+#include <vector>
 
 class SeedChooserScreen;
 namespace Sexy {
@@ -31,5 +35,12 @@ bool ChooserSmallToolTipShown(SeedChooserScreen* theScreen);
 void DrawChooserHoldInfo(SeedChooserScreen* theScreen, Sexy::Graphics* g);
 // A new chooser starts with no press.
 void ChooserHoldReset();
+
+// The panel's body text for the other hold panels (Mod/Engine/AlmanacTouch.h): the same font, colours and wrapping.
+int HoldBodyMeasure(std::string_view theText); // px width of a string at the body font's own size
+int HoldBodyLineHeight();                      // the body font's line height at its own size
+// Lines of styled runs at theScale of the body font, top-left at (x, y) in g's space; theOnStone: the dark-on-light
+// colours of the panel's bottom ledge.
+void DrawHoldLines(Sexy::Graphics* g, const std::vector<InfoLine>& theLines, int x, int y, float theScale, bool theOnStone = false);
 
 } // namespace pvzu::engine

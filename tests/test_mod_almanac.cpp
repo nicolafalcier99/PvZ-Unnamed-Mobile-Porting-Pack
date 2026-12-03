@@ -166,7 +166,8 @@ TEST_CASE("ModAlmanacPackTextCompleteForEveryModPlant") {
 			CHECK_FALSE(std::regex_search(t.at(aKey), aHex)); // plain words, no exe addresses
 		}
 		CHECK(t.at(ModPlantTextKey(aSeed, "HOW_TO_USE")).find('\n') == std::string::npos); // one line
-		CHECK(t.at(ModPlantTextKey(aSeed, "DESCRIPTION")).size() <= 420); // fits the card (checked on screenshots)
+		// fits the card (checked on screenshots): counted in visible characters, the {COLOUR} codes take no room on screen
+		CHECK(std::regex_replace(t.at(ModPlantTextKey(aSeed, "DESCRIPTION")), std::regex("\\{[A-Z]+\\}"), "").size() <= 420);
 	}
 	for (const auto& [aKey, aText] : t) {
 		INFO(aKey);

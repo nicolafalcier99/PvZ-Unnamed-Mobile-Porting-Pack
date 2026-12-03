@@ -19,6 +19,7 @@
 #include "Lawn/Plant.h"
 #include "Lawn/SeedPacket.h"
 #include "Lawn/Widget/AlmanacDialog.h"
+#include "Mod/Engine/AlmanacTouch.h" // PVZU: DrawAlmanacText
 #include "PvzpLib/PvzpCommon.h"
 #include "PvzpLib/PvzpDebug.h"
 #include "PvzpLib/PvzpStringFile.h"
@@ -196,14 +197,15 @@ bool DrawModAlmanacCard(AlmanacDialog* theDialog, Sexy::Graphics* g) {
 		DS_ALIGN_CENTER);
 	const std::string aText = ModAlmanacPageText(aSeed);
 	const Sexy::Rect aTextRect(485, 309, 258, 205); // ends above the cost line (y 520)
-	PvzpDrawStringWrapped(g, aText, aTextRect, Sexy::FONT_BRIANNETOD12, Sexy::Color(40, 50, 90), DS_ALIGN_LEFT);
+	// a text taller than the box scrolls (drag or wheel) instead of running out of it; one that fits draws as before
+	DrawAlmanacText(theDialog, g, aText, aTextRect, DS_ALIGN_LEFT);
 	static SeedType sMeasured = SeedType::SEED_NONE; // log each page's text height once (Mac check: does it fit?)
 	if (sMeasured != aSeed) {
 		sMeasured = aSeed;
-		const int aHeight = PvzpDrawStringWrappedHelper(g, std::string(PvzpStringTranslate(aText)), aTextRect, Sexy::FONT_BRIANNETOD12,
-			Sexy::Color(40, 50, 90), DS_ALIGN_LEFT, false);
+		const int aHeight = PvzpDrawStringWrappedHelper(g, std::string(PvzpStringTranslate(aText)), Sexy::Rect(aTextRect.mX, aTextRect.mY, aTextRect.mWidth, 4000),
+			Sexy::FONT_BRIANNETOD12, Sexy::Color(40, 50, 90), DS_ALIGN_LEFT, false);
 		std::fprintf(stderr, "PVZU almanac: page 0x%02x text height %d of %d%s\n", static_cast<int>(aSeed), aHeight, aTextRect.mHeight,
-			aHeight > aTextRect.mHeight ? " OVERFLOWS" : "");
+			aHeight > aTextRect.mHeight ? " (scrolls)" : "");
 	}
 
 	const PlantDefinition& aDef = GetPlantDefinition(aSeed);
