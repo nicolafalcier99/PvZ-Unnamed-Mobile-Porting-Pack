@@ -2,29 +2,69 @@
 <resources>
     <string name="app_name">PvZ Unnamed</string>
 
-    <!-- ResourceImportActivity -->
-    <string name="status_ready">Game resources found. Ready to play!</string>
-    <string name="status_missing">Game resources not found.\nPlease import main.pak + properties/ to continue.</string>
+    <!-- ResourceImportActivity: game files missing -->
+    <string name="missing_intro">To play, this app needs the game files from your own Plants vs. Zombies on your computer. You only do this once.</string>
+    <string name="btn_send_wifi">Send from my computer</string>
+    <string name="btn_pick_file">I have the files on this phone</string>
+    <string name="btn_pick_folder">Pick a folder instead</string>
 
-    <string name="section_import_resources">Import Game Resources</string>
-    <string name="import_help">Select a ZIP file or a folder that contains legally purchased copy of main.pak and the properties/ directory.</string>
-    <string name="btn_pick_zip">Select ZIP File</string>
-    <string name="btn_pick_dir">Select Resource Folder</string>
-    <string name="btn_pick_unnamed_zip">Import Unnamed ZIP (Unnamed mode)</string>
-    <string name="unnamed_import_success">Unnamed imported: %1$d files. Turn on Options → Unnamed Mode.</string>
+    <!-- Wi-Fi drop panel -->
+    <string name="wifi_open_address">On your computer, open this address in the browser:</string>
+    <string name="wifi_address_format" translatable="false">http://%1$s:%2$d</string>
+    <string name="wifi_drag_hint">Then drag the Plants vs. Zombies folder onto the page.</string>
+    <string name="wifi_keep_open">Keep this screen open.</string>
+    <string name="wifi_waiting">Waiting for your computer…</string>
+    <string name="wifi_receiving">Receiving… %1$d%%</string>
+    <string name="wifi_receiving_plain">Receiving…</string>
+    <string name="wifi_adding">Adding the files…</string>
+    <string name="wifi_answer_on_phone">Answer the question on your phone.</string>
+    <string name="wifi_done_page">Done! Look at your phone.</string>
+    <string name="wifi_cancelled">Cancelled on the phone.</string>
+    <string name="wifi_no_address">Connect this phone to the same Wi-Fi as your computer, then try again.</string>
+    <string name="wifi_cannot_start">This phone could not open the address. Close other apps that share files over Wi-Fi, then try again.</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_try_again">Try again</string>
 
-    <string name="section_save_data">Import/Export Save Data (Optional)</string>
-    <string name="btn_export_save">Export Save Data</string>
-    <string name="btn_import_save_zip">Import Save ZIP</string>
-    <string name="btn_import_save_dir">Import Save Folder</string>
+    <!-- Results (picker and Wi-Fi drop) -->
+    <string name="got_game_starting">Got the game files. Starting the game…</string>
+    <string name="got_mod_starting">Got the mod\'s art and music. Starting the game…</string>
+    <string name="got_mod_need_game">Got the mod\'s art and music. Now add the game files.</string>
+    <string name="working_reading">Reading the file…</string>
+    <string name="working_copying">Copying… %1$d%%</string>
+    <string name="mod_version_question">This is the mod\'s %1$s. This app follows 1.3beta2, so some pictures may look wrong. Use it anyway?</string>
+    <string name="btn_use_it">Use it</string>
+    <string name="btn_cancel">Cancel</string>
 
+    <!-- Errors, in plain words -->
+    <string name="err_nothing">This file has no game files (main.pak) and no Unnamed mod. Pick another file.</string>
+    <string name="err_wifi_nothing">What arrived has no main.pak and properties folder. Send the game folder again.</string>
+    <string name="err_not_mod">This file has no Unnamed mod. Pick the mod\'s file ([1.3beta2].7z).</string>
+    <string name="err_format">This app opens .zip and .7z files and folders. Pick one of those.</string>
+    <string name="err_encrypted">This file is locked with a password. Unpack it on your computer, pack it again as a .zip without a password, then try again.</string>
+    <string name="err_unsupported">This phone can\'t unpack this file. Unpack it on your computer, pack it again as a .zip, then try again.</string>
+    <string name="err_damaged">This file looks damaged. Copy it again, then try again.</string>
+    <string name="err_no_space">The phone is out of space. Free some space, then try again.</string>
+    <string name="err_failed">Something went wrong while copying the files. Try again.</string>
+    <string name="err_cannot_open">This phone could not open that file. Pick it again.</string>
+
+    <!-- Game files present -->
+    <string name="status_ready">Game files found. Ready to play!</string>
     <string name="btn_launch_game">Start Game</string>
+    <string name="btn_pick_unnamed_zip">Add the mod\'s art and music</string>
+    <string name="btn_send_wifi_small">Send files from my computer</string>
+    <string name="mod_added">The mod\'s art and music are added.</string>
 
-    <string name="import_success">Import completed successfully!</string>
-    <string name="import_failed">Import failed: %1$s</string>
-    <string name="export_success">Save data exported successfully!</string>
-    <string name="export_failed">Export failed: %1$s</string>
-    <string name="no_save_data">No save data found to export.</string>
+    <!-- Saves -->
+    <string name="section_saves">Saves</string>
+    <string name="btn_backup_saves">Back up saves</string>
+    <string name="btn_restore_saves">Restore saves</string>
+    <string name="btn_restore_saves_folder">Restore from a folder instead</string>
+    <string name="saves_backed_up">Saves backed up.</string>
+    <string name="saves_restored">Saves restored.</string>
+    <string name="saves_none_found">That backup has no saves. Pick the backup file you made with Back up saves.</string>
+    <string name="saves_backup_failed">Could not back up the saves. Try again.</string>
+    <string name="saves_restore_failed">Could not restore the saves. Pick the backup again.</string>
+
     <string name="shortcut_manage_data">Manage Data</string>
     <string name="shortcut_manage_data_long">Manage Resources &amp; Saves</string>
 </resources>

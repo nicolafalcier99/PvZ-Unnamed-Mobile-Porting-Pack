@@ -1,122 +1,355 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- PVZU: the easy-start screen (ResourceImportActivity). One of four groups shows at a time: game files missing,
+     Wi-Fi drop (address), no Wi-Fi, or game files present (Start Game + mod + saves). Column width is capped in code
+     so it reads well in landscape too. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="24dp"
+    android:fillViewport="true"
     android:background="#FF1B5E20">
 
     <LinearLayout
+        android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:orientation="vertical"
-        android:gravity="center_horizontal">
+        android:gravity="center_horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="32dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/app_name"
-            android:textSize="28sp"
+            android:textSize="32sp"
             android:textStyle="bold"
             android:textColor="#FFFFFFFF"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="12dp" />
 
         <TextView
             android:id="@+id/status_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/status_missing"
-            android:textSize="16sp"
+            android:textSize="20sp"
             android:textColor="#FFFFCC80"
             android:gravity="center"
-            android:layout_marginBottom="24dp" />
+            android:visibility="gone"
+            android:layout_marginBottom="16dp" />
 
         <ProgressBar
             android:id="@+id/progress_bar"
             style="?android:attr/progressBarStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:indeterminateTint="#FFFFC107"
+            android:visibility="gone"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/progress_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="20sp"
+            android:textColor="#FFFFFFFF"
+            android:gravity="center"
             android:visibility="gone"
             android:layout_marginBottom="16dp" />
 
-        <!-- Import game resources section -->
-        <TextView
+        <!-- Game files missing -->
+        <LinearLayout
+            android:id="@+id/group_missing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/section_import_resources"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFFFF"
-            android:layout_marginBottom="8dp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <TextView
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/missing_intro"
+                android:textSize="20sp"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="#FFFFFFFF"
+                android:gravity="center"
+                android:layout_marginBottom="28dp" />
+
+            <Button
+                android:id="@+id/btn_send_wifi"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="76dp"
+                android:text="@string/btn_send_wifi"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:textColor="#FF1B1B1B"
+                android:backgroundTint="#FFFFC107"
+                android:layout_marginBottom="12dp" />
+
+            <Button
+                android:id="@+id/btn_pick_file"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="@string/btn_pick_file"
+                android:textSize="19sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF"
+                android:layout_marginBottom="4dp" />
+
+            <Button
+                android:id="@+id/btn_pick_folder"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:minHeight="56dp"
+                android:text="@string/btn_pick_folder"
+                android:textSize="17sp"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF" />
+        </LinearLayout>
+
+        <!-- Wi-Fi drop: the address to open on the computer -->
+        <LinearLayout
+            android:id="@+id/group_wifi"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/import_help"
-            android:textSize="13sp"
-            android:textColor="#FFCCCCCC"
-            android:layout_marginBottom="12dp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <Button
-            android:id="@+id/btn_pick_zip"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wifi_open_address"
+                android:textSize="20sp"
+                android:textColor="#FFFFFFFF"
+                android:gravity="center"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/wifi_address"
+                android:layout_width="match_parent"
+                android:layout_height="80dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textIsSelectable="true"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:fontFamily="monospace"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="20sp"
+                android:autoSizeMaxTextSize="48sp"
+                android:autoSizeStepGranularity="1sp"
+                android:background="#33000000"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:layout_marginBottom="12dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wifi_drag_hint"
+                android:textSize="20sp"
+                android:textColor="#FFFFFFFF"
+                android:gravity="center"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wifi_keep_open"
+                android:textSize="18sp"
+                android:textColor="#FFFFCC80"
+                android:gravity="center"
+                android:layout_marginBottom="20dp" />
+
+            <TextView
+                android:id="@+id/wifi_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wifi_waiting"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:gravity="center"
+                android:accessibilityLiveRegion="polite"
+                android:layout_marginBottom="24dp" />
+
+            <Button
+                android:id="@+id/btn_wifi_stop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="@string/btn_stop"
+                android:textSize="19sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF" />
+        </LinearLayout>
+
+        <!-- Wi-Fi drop without a Wi-Fi address -->
+        <LinearLayout
+            android:id="@+id/group_no_wifi"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/btn_pick_zip"
-            android:layout_marginBottom="8dp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <Button
-            android:id="@+id/btn_pick_dir"
+            <TextView
+                android:id="@+id/no_wifi_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wifi_no_address"
+                android:textSize="20sp"
+                android:textColor="#FFFFFFFF"
+                android:gravity="center"
+                android:layout_marginBottom="24dp" />
+
+            <Button
+                android:id="@+id/btn_wifi_retry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="72dp"
+                android:text="@string/btn_try_again"
+                android:textSize="21sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:textColor="#FF1B1B1B"
+                android:backgroundTint="#FFFFC107"
+                android:layout_marginBottom="12dp" />
+
+            <Button
+                android:id="@+id/btn_pick_file_no_wifi"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="@string/btn_pick_file"
+                android:textSize="19sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF"
+                android:layout_marginBottom="4dp" />
+
+            <Button
+                android:id="@+id/btn_no_wifi_back"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:minHeight="56dp"
+                android:text="@string/btn_cancel"
+                android:textSize="17sp"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF" />
+        </LinearLayout>
+
+        <!-- Game files present -->
+        <LinearLayout
+            android:id="@+id/group_ready"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/btn_pick_dir"
-            android:layout_marginBottom="8dp" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <!-- PVZU: Unnamed mode art/sound/text from the player's own Unnamed zip -->
-        <Button
-            android:id="@+id/btn_pick_unnamed_zip"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_pick_unnamed_zip"
-            android:layout_marginBottom="24dp" />
+            <Button
+                android:id="@+id/btn_launch_game"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="76dp"
+                android:text="@string/btn_launch_game"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:textAllCaps="false"
+                android:textColor="#FF1B1B1B"
+                android:backgroundTint="#FFFFC107"
+                android:layout_marginBottom="12dp" />
 
-        <!-- Save data section -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/section_save_data"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFFFF"
-            android:layout_marginBottom="8dp" />
+            <Button
+                android:id="@+id/btn_pick_unnamed_zip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="@string/btn_pick_unnamed_zip"
+                android:textSize="19sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF"
+                android:layout_marginBottom="4dp" />
 
-        <Button
-            android:id="@+id/btn_export_save"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_export_save"
-            android:layout_marginBottom="8dp" />
+            <TextView
+                android:id="@+id/mod_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/mod_added"
+                android:textSize="16sp"
+                android:textColor="#FFCCE5CC"
+                android:gravity="center"
+                android:visibility="gone"
+                android:layout_marginBottom="4dp" />
 
-        <Button
-            android:id="@+id/btn_import_save_zip"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_import_save_zip"
-            android:layout_marginBottom="8dp" />
+            <Button
+                android:id="@+id/btn_send_wifi_small"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:minHeight="56dp"
+                android:text="@string/btn_send_wifi_small"
+                android:textSize="17sp"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:layout_marginBottom="20dp" />
 
-        <Button
-            android:id="@+id/btn_import_save_dir"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_import_save_dir"
-            android:layout_marginBottom="32dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/section_saves"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:layout_marginBottom="8dp" />
 
-        <!-- Launch -->
-        <Button
-            android:id="@+id/btn_launch_game"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_launch_game"
-            android:textSize="18sp"
-            android:enabled="false" />
+            <Button
+                android:id="@+id/btn_backup_saves"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="60dp"
+                android:text="@string/btn_backup_saves"
+                android:textSize="18sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF"
+                android:layout_marginBottom="8dp" />
 
+            <Button
+                android:id="@+id/btn_restore_saves"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="60dp"
+                android:text="@string/btn_restore_saves"
+                android:textSize="18sp"
+                android:textAllCaps="false"
+                android:textColor="#FF1B5E20"
+                android:backgroundTint="#FFFFFFFF"
+                android:layout_marginBottom="4dp" />
+
+            <Button
+                android:id="@+id/btn_restore_saves_folder"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:minHeight="56dp"
+                android:text="@string/btn_restore_saves_folder"
+                android:textSize="17sp"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

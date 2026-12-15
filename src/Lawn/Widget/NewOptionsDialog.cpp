@@ -21,6 +21,7 @@
 
 #include "Mod/Engine/Startup.h" // PVZU
 #include "Mod/Engine/ZipImport.h" // PVZU
+#include "Mod/Engine/AppRestart.h" // PVZU: easy start, no manual restart on Android
 #include "graphics/Font.h" // PVZU: the import button's label width
 #include "../Board.h"
 #include "GameButton.h"
@@ -48,9 +49,9 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
 	mAlmanacButton = MakeButton(NewOptionsDialog::NewOptionsDialog_Almanac, this, "[VIEW_ALMANAC_BUTTON]");
 	mRestartButton = MakeButton(NewOptionsDialog::NewOptionsDialog_Restart, this, "[RESTART_LEVEL]");
 	mBackToMainButton = MakeButton(NewOptionsDialog::NewOptionsDialog_MainMenu, this, "[MAIN_MENU_BUTTON]");
-	// PVZU: "Import Unnamed ZIP" (Android, Options from the main menu; it takes the Restart slot, hidden there)
+	// PVZU: "Add Mod Art", was "Import Unnamed ZIP" (Android, Options from the main menu; it takes the Restart slot, hidden there)
 	mImportUnnamedButton = MakeButton(NewOptionsDialog::NewOptionsDialog_ImportUnnamed, this,
-		theApp->GetString("PVZU_OPTIONS_IMPORT_UNNAMED", "Import Unnamed ZIP"));
+		theApp->GetString("PVZU_OPTIONS_IMPORT_UNNAMED", "Add Mod Art"));
 	mImportUnnamedButton->SetVisible(pvzu::engine::ImportButtonWanted(theFromGameSelector));
 
 	mBackToGameButton = MakeNewButton(
@@ -247,7 +248,7 @@ void NewOptionsDialog::CheckboxChecked(int theId, bool checked)
 			mHardwareAccelerationCheckbox->SetChecked(false, false);
 			mApp->DoDialog(Dialogs::DIALOG_INFO, true,
 				mApp->GetString("PVZU_UNNAMED_MISSING_TITLE", "Unnamed Not Installed"),
-				mApp->GetString("PVZU_UNNAMED_MISSING", "Import your Unnamed zip first\n(app icon: long-press, Manage Data)."),
+				mApp->GetString("PVZU_UNNAMED_MISSING", "The Unnamed data is missing.\nClose and reopen the game,\nthen try again."),
 				"[DIALOG_BUTTON_OK]", Dialog::BUTTONS_FOOTER);
 			return;
 		}
@@ -261,6 +262,10 @@ void NewOptionsDialog::CheckboxChecked(int theId, bool checked)
 		return;
 	}
 	pvzu::engine::SaveWantedSettings(aSettings);
+	// PVZU: outside a level, Android starts the game again by itself; in a level the restart would lose the level,
+	// so the player keeps the "close and reopen" message there.
+	if (!mApp->mBoard && pvzu::engine::RestartApp())
+		return;
 	mApp->DoDialog(Dialogs::DIALOG_INFO, true,
 		mApp->GetString("PVZU_RESTART_TITLE", "Restart Needed"),
 		mApp->GetString("PVZU_RESTART", "Close and reopen the game\nto apply this change."),

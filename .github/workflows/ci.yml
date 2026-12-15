@@ -115,11 +115,11 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v6
 
-    - name: Build APK (debug)
+    - name: Build APK (debug) and run the Java tests
       env:
         VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
       run: |
         cd android
         echo "sdk.dir=$ANDROID_HOME" > local.properties
         gradle wrapper
-        ./gradlew assembleDebug --no-daemon
+        ./gradlew assembleDebug testDebugUnitTest --no-daemon

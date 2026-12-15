@@ -1,29 +1,26 @@
 package io.github.wszqkzqk.pvzportable;
 
-// PVZU: Unnamed zip import + bundled pack install. Same rules as tools/pvzu_import_unnamed.py (keep in sync):
-// only asset folders from the zip's single top folder, never exe/dll/js, no paths escaping the target,
-// zip names decoded as GBK unless flagged UTF-8.
+// PVZU: Unnamed mod import (.zip or .7z, or the unpacked mod folder). Same rules as tools/pvzu_import_unnamed.py
+// (keep in sync): only asset folders from the archive's single top folder, never exe/dll/js, no paths escaping the
+// target, zip names decoded as GBK unless flagged UTF-8 (Archives). The top folder names the mod version, like
+// [1.3beta2]; this app follows 1.3beta2, another version is imported only after the player says yes.
+// Pure Java (no Android classes); the bundled data pack install is in BundledPack.
 
-import android.content.Context;
-import android.content.res.AssetManager;
-import android.net.Uri;
-
-import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 final class UnnamedImport {
     private UnnamedImport() {}
+
+    static final String EXPECTED_VERSION = "1.3beta2";
 
     static final Set<String> ASSET_DIRS = new HashSet<>(Arrays.asList(
         "images", "reanim", "sounds", "compiled", "particles", "fonts", "font", "data", "properties"));
@@ -34,12 +31,15 @@ final class UnnamedImport {
     static File packDir(File gameDir) { return new File(new File(gameDir, "mods"), "unnamed"); }
     static File assetsDir(File gameDir) { return new File(packDir(gameDir), "assets"); }
 
+    /** The mod's art is in (the game checks the same manifest, src/Mod/Engine/Startup.cpp). */
+    static boolean present(File gameDir) { return new File(assetsDir(gameDir), "import-manifest.json").isFile(); }
+
     private static String ext(String name) {
         int dot = name.lastIndexOf('.');
         return dot < 0 ? "" : name.substring(dot).toLowerCase(Locale.ROOT);
     }
 
-    /** Relative destination for a zip entry inside the top folder, or null to skip it. */
+    /** Relative destination for an archive entry inside the top folder, or null to skip it. */
     static String targetFor(String name, String top) {
         name = name.replace('\\', '/');
         if (top == null || !name.startsWith(top + "/")) return null;
@@ -70,87 +70,74 @@ final class UnnamedImport {
         return slash > 0 ? name.substring(0, slash) : null;
     }
 
-    /** Imports the zip into <gameDir>/mods/unnamed/assets. Returns the number of files copied. */
-    static int importZip(Context ctx, Uri uri, File gameDir) throws IOException {
-        // Pass 1: find the single top folder (entry names decoded as GBK; UTF-8-flagged names decode the same for ASCII).
+    /** The single top folder of the names (loose top-level files are mirror-site extras), or null. */
+    static String topFolder(List<String> names) {
         String top = null;
-        boolean single = true;
-        Charset gbk = Charset.forName("GBK");
-        try (InputStream is = ctx.getContentResolver().openInputStream(uri);
-             ZipInputStream zis = new ZipInputStream(is, gbk)) {
-            ZipEntry e;
-            while ((e = zis.getNextEntry()) != null) {
-                if (e.isDirectory()) continue;
-                String t = topFolderOf(e.getName());
-                if (t == null) continue; // loose top-level file (mirror site extras)
-                if (top == null) top = t; else if (!top.equals(t)) single = false;
-            }
+        for (String n : names) {
+            String t = topFolderOf(n);
+            if (t == null) continue;
+            if (top == null) top = t;
+            else if (!top.equals(t)) return null;
         }
-        if (top == null || !single) throw new IOException("not an Unnamed zip (needs one top folder like [1.3beta2])");
+        return top;
+    }
 
+    /** "[1.3beta2]" -> "1.3beta2"; a top folder without brackets names no version (null). */
+    static String versionOf(String top) {
+        if (top == null || top.length() < 3 || !top.startsWith("[") || !top.endsWith("]")) return null;
+        return top.substring(1, top.length() - 1);
+    }
+
+    static final class ModPlan {
+        final String top;       // the mod's top folder, e.g. [1.3beta2]
+        final String version;   // from the top folder, or null
+        final CopyPlan plan;
+        ModPlan(String top, String version, CopyPlan plan) { this.top = top; this.version = version; this.plan = plan; }
+
+        /** True when the top folder names another version than the one this app follows. */
+        boolean needsVersionQuestion() { return version != null && !version.equalsIgnoreCase(EXPECTED_VERSION); }
+    }
+
+    /**
+     * The mod in these names, or null. rootName: the picked folder's own name (folder sources); when it is bracketed
+     * like [1.3beta2] and the names have no top folder of their own, the picked folder is the mod folder itself.
+     */
+    static ModPlan find(List<String> names, String rootName) {
+        ModPlan m = planFor(names, topFolder(names), "");
+        if (m == null && versionOf(rootName) != null) m = planFor(names, rootName, rootName + "/");
+        return m;
+    }
+
+    private static ModPlan planFor(List<String> names, String top, String virtualPrefix) {
+        if (top == null) return null;
+        CopyPlan plan = new CopyPlan();
+        for (String n : names) {
+            String rel = targetFor(virtualPrefix + n, top);
+            if (rel != null) plan.add(n, rel);
+        }
+        return plan.items.isEmpty() ? null : new ModPlan(top, versionOf(top), plan);
+    }
+
+    /**
+     * Imports into <gameDir>/mods/unnamed/assets: copied to a side folder first, then swapped in, so a failed import
+     * keeps the old art. Writes import-manifest.json. Returns the number of files copied.
+     */
+    static int install(ArchiveSource src, ModPlan mod, File gameDir, CopyPlan.Progress progress, long base, long total)
+            throws IOException {
         File dest = assetsDir(gameDir);
-        deleteRecursive(dest);
-        if (!dest.mkdirs() && !dest.isDirectory()) throw new IOException("cannot create " + dest);
-        String destCanon = dest.getCanonicalPath() + File.separator;
-        int copied = 0;
-        byte[] buf = new byte[256 * 1024];
-        try (InputStream is = ctx.getContentResolver().openInputStream(uri);
-             ZipInputStream zis = new ZipInputStream(is, gbk)) {
-            ZipEntry e;
-            while ((e = zis.getNextEntry()) != null) {
-                if (e.isDirectory()) continue;
-                String rel = targetFor(e.getName(), top);
-                if (rel == null) continue;
-                File out = new File(dest, rel);
-                if (!out.getCanonicalPath().startsWith(destCanon)) continue; // zip-slip guard
-                File parent = out.getParentFile();
-                if (parent != null && !parent.isDirectory()) parent.mkdirs();
-                try (OutputStream os = new BufferedOutputStream(new FileOutputStream(out), buf.length)) {
-                    int n;
-                    while ((n = zis.read(buf)) > 0) os.write(buf, 0, n);
-                }
-                copied++;
-            }
-        }
-        try (OutputStream os = new FileOutputStream(new File(dest, "import-manifest.json"))) {
-            os.write(("{\"top_folder\": \"" + top.replace("\"", "") + "\", \"copied\": " + copied + "}\n").getBytes("UTF-8"));
-        }
-        return copied;
-    }
-
-    /** Copies the pack bundled in the APK (assets/pvzu-pack) to <gameDir>/mods/unnamed, keeping imported assets. */
-    static boolean installBundledPack(Context ctx, File gameDir) {
-        AssetManager am = ctx.getAssets();
+        File incoming = new File(packDir(gameDir), "assets.incoming");
+        CopyPlan.deleteRecursive(incoming);
         try {
-            String[] top = am.list("pvzu-pack");
-            if (top == null || top.length == 0) return false;
-            copyAssetTree(am, "pvzu-pack", packDir(gameDir));
-            return true;
-        } catch (IOException e) {
-            return false;
+            int copied = mod.plan.copyInto(src, incoming, progress, base, total);
+            try (OutputStream os = new FileOutputStream(new File(incoming, "import-manifest.json"))) {
+                os.write(("{\"top_folder\": \"" + mod.top.replace("\"", "") + "\", \"copied\": " + copied + "}\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            }
+            CopyPlan.deleteRecursive(dest);
+            if (!incoming.renameTo(dest)) throw new IOException("cannot move " + incoming + " to " + dest);
+            return copied;
+        } finally {
+            CopyPlan.deleteRecursive(incoming);
         }
-    }
-
-    private static void copyAssetTree(AssetManager am, String path, File dest) throws IOException {
-        String[] children = am.list(path);
-        if (children != null && children.length > 0) {
-            if (!dest.isDirectory()) dest.mkdirs();
-            for (String c : children) copyAssetTree(am, path + "/" + c, new File(dest, c));
-            return;
-        }
-        File parent = dest.getParentFile();
-        if (parent != null && !parent.isDirectory()) parent.mkdirs();
-        try (InputStream in = am.open(path); OutputStream os = new FileOutputStream(dest)) {
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
-        }
-    }
-
-    private static void deleteRecursive(File f) {
-        if (!f.exists()) return;
-        File[] kids = f.listFiles();
-        if (kids != null) for (File k : kids) deleteRecursive(k);
-        f.delete();
     }
 }

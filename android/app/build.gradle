@@ -87,7 +87,7 @@ android {
 
     defaultConfig {
         applicationId "io.github.pvzunnamed.port" // PVZU: own id, installs beside upstream
-        minSdk 24
+        minSdk 26 // PVZU: commons-compress (7z import) needs java.nio.file
         targetSdk 37
         versionCode gitVersionCode
         versionName gitVersionName
@@ -164,10 +164,24 @@ android {
     lint {
         abortOnError false
     }
+
+    // PVZU: JVM unit tests for the pure-Java import core, Wi-Fi drop server and save backup (src/test)
+    testOptions {
+        unitTests.all {
+            testLogging {
+                events 'failed'
+                exceptionFormat 'full'
+            }
+        }
+    }
 }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.8.0'
     implementation 'androidx.activity:activity:1.13.0'
     implementation 'androidx.documentfile:documentfile:1.1.0'
+    // PVZU: .7z import (the Unnamed mod ships as [1.3beta2].7z); xz = LZMA/LZMA2 decoders for 7z
+    implementation 'org.apache.commons:commons-compress:1.28.0'
+    implementation 'org.tukaani:xz:1.12'
+    testImplementation 'junit:junit:4.13.2'
 }

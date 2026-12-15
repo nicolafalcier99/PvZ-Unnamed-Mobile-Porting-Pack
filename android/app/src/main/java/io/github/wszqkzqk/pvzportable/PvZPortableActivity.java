@@ -38,10 +38,18 @@ import android.window.OnBackInvokedDispatcher;
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 public class PvZPortableActivity extends SDLActivity {
     private static final String TAG = "PvZPortable";
     private OnBackInvokedCallback mBackCallback;
+    // PVZU: the game itself runs in this process (not the redirect to the import screen); ResourceImportActivity
+    // restarts the app instead of only bringing a running game to the front when it changed game files.
+    private static volatile boolean sGameRunning;
+    private boolean mCountsAsRunning;
+
+    static boolean isRunning() { return sGameRunning; }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,8 +64,10 @@ public class PvZPortableActivity extends SDLActivity {
             return;
         }
 
-        UnnamedImport.installBundledPack(this, extDir); // PVZU: keep the bundled Unnamed pack (numbers, English text) current
+        BundledPack.install(this, extDir); // PVZU: keep the bundled Unnamed pack (numbers, English text) current
         super.onCreate(savedInstanceState);
+        mCountsAsRunning = true;
+        sGameRunning = true;
         hideSystemUI();
         setupImeLayoutAdjustment();
 
@@ -83,6 +93,7 @@ public class PvZPortableActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        if (mCountsAsRunning) sGameRunning = false;
         if (mBackCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mBackCallback);
             mBackCallback = null;
@@ -149,6 +160,20 @@ public class PvZPortableActivity extends SDLActivity {
             startActivity(intent);
         });
         return true;
+    }
+
+    // PVZU: restart the whole app (JNI "()Z", called from the game thread), e.g. after an Options toggle that needs a
+    // fresh start. A tiny activity in its own process (RestartActivity) kills this process and starts the game again,
+    // so save first: nothing runs at exit. True when the restart is under way. Waits at most 2 s for the UI thread.
+    public boolean pvzuRestartApp() {
+        FutureTask<Boolean> task = new FutureTask<>(() -> AppRestart.restart(this));
+        runOnUiThread(task);
+        try {
+            return task.get(2, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            Log.w(TAG, "restart not confirmed", e);
+            return false;
+        }
     }
 
     // PVZU: outcome 0 cancelled, 1 imported, 2 failed (src/Mod/ZipImport.h ImportOutcomeFromCode)

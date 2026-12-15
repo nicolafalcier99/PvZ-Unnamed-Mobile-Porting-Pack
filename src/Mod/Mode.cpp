@@ -28,8 +28,8 @@ Settings LoadSettings(const std::filesystem::path& file) {
 	json j = json::parse(in, nullptr, /*allow_exceptions=*/false);
 	if (!j.is_object())
 		return s;
-	if (j.contains("mode") && j["mode"].is_string() && j["mode"].get<std::string>() == "unnamed")
-		s.mode = GameMode::Unnamed;
+	if (j.contains("mode") && j["mode"].is_string() && j["mode"].get<std::string>() == "vanilla")
+		s.mode = GameMode::Vanilla;
 	if (j.contains("language") && j["language"].is_string()) {
 		std::string lang = j["language"].get<std::string>();
 		if (lang == "en" || lang == "zh")

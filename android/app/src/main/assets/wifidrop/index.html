@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send Plants vs. Zombies to your phone</title>
+<link rel="icon" href="data:,">
+<!-- PVZU Wi-Fi drop page, served by the phone (WifiDropServer). Self-contained: no external files. -->
+<style>
+  :root { --green: #1b5e20; --green2: #2e7d32; --ink: #1b1b1b; --soft: #4a4a4a; --bg: #f3f6f1; --err: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 20px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 16px; color: var(--green); }
+  .step { font-size: 21px; margin: 0 0 24px; }
+  .zone { border: 4px dashed var(--green2); border-radius: 18px; background: #fff; padding: 36px 24px;
+          text-align: center; transition: background .15s, border-color .15s; }
+  .zone.big { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .zone.over { background: #e3f2e1; border-color: var(--green); }
+  .zone .lead { font-size: 30px; font-weight: 700; margin: 0 0 18px; }
+  .zone.small { padding: 20px 24px; margin-top: 32px; border-width: 3px; }
+  .zone.small p { margin: 0 0 12px; font-size: 19px; color: var(--soft); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; padding: 14px 28px;
+           background: var(--green2); color: #fff; min-height: 56px; }
+  button:hover { background: var(--green); }
+  button:focus-visible { outline: 3px solid #f9a825; outline-offset: 3px; }
+  button.quiet { background: #fff; color: var(--green); border: 2px solid var(--green2); padding: 10px 22px; min-height: 48px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #status { font-size: 28px; font-weight: 700; min-height: 44px; margin: 24px 0 8px; }
+  #status.err { color: var(--err); }
+  #status.ok { color: var(--green); }
+  #bar { height: 14px; border-radius: 7px; background: #dfe7dc; overflow: hidden; visibility: hidden; }
+  #bar > div { height: 100%; width: 0; background: var(--green2); transition: width .2s; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Send Plants vs. Zombies to your phone</h1>
+  <p class="step">Open the game folder on this computer. Steam: Library → right-click Plants vs. Zombies → Manage → Browse local files. EA app: the folder where you installed the game, usually inside C:\Program Files\EA Games.</p>
+
+  <section id="gameZone" class="zone big" aria-label="Game folder">
+    <p class="lead">Drag the game folder here</p>
+    <button id="pickFolder" type="button">Or choose the folder</button>
+    <input id="folderInput" class="hidden" type="file" webkitdirectory directory multiple tabindex="-1">
+  </section>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="bar" aria-hidden="true"><div></div></div>
+
+  <section id="modZone" class="zone small" aria-label="Unnamed mod file">
+    <p>Optional: the Unnamed mod's art and music. Drop the mod file ([1.3beta2].7z) here.</p>
+    <button id="pickMod" class="quiet" type="button">Or choose the file</button>
+    <input id="modInput" class="hidden" type="file" accept=".7z,.zip" tabindex="-1">
+  </section>
+</main>
+<script>
+"use strict";
+(function () {
+  var statusEl = document.getElementById("status");
+  var barEl = document.getElementById("bar");
+  var barFill = barEl.firstElementChild;
+  var busy = false;
+
+  var T = {
+    noPak: "There's no main.pak in that folder. Pick the folder that has main.pak inside.",
+    noProps: "There's no properties folder next to main.pak. Pick the folder that has main.pak and properties inside.",
+    sending: function (p) { return "Sending… " + p + "%"; },
+    adding: "The phone is adding the files…",
+    ask: "Answer the question on your phone.",
+    done: "Done! Look at your phone.",
+    lookAtPhone: "Look at your phone.",
+    noPhone: "Can't reach the phone. Keep the phone's screen open, on the same Wi-Fi as this computer, and reload this page.",
+    stopped: "Sending stopped. Keep the phone's screen open and try again.",
+    busy: "The phone is busy. Look at your phone.",
+    tooBig: "These files are too big to send.",
+    looking: "Looking for main.pak…",
+    modOnly: "Drop the mod file ([1.3beta2].7z) here, not a folder.",
+    notMod: "That is not a .7z or .zip file. Drop the mod file ([1.3beta2].7z)."
+  };
+
+  function show(text, kind) { statusEl.textContent = text; statusEl.className = kind || ""; }
+  function bar(p) {
+    barEl.style.visibility = p == null ? "hidden" : "visible";
+    barFill.style.width = (p == null ? 0 : p) + "%";
+  }
+  function setBusy(b) {
+    busy = b;
+    document.getElementById("pickFolder").disabled = b;
+    document.getElementById("pickMod").disabled = b;
+  }
+  function isArchive(name) { return /\.(7z|zip)$/i.test(name); }
+  function lower(s) { return s.toLowerCase(); }
+
+  // ---- talking to the phone ----
+
+  function getStatus() {
+    return fetch("/status", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    });
+  }
+
+  function post(path) {
+    return fetch(path, { method: "POST", cache: "no-store" }).then(function (r) { return r.status; });
+  }
+
+  function putFile(rel, file, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open("PUT", "/upload?path=" + encodeURIComponent(rel));
+      x.setRequestHeader("Content-Type", "application/octet-stream");
+      x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };
+      x.onload = function () { x.status === 200 ? resolve() : reject(new Error(x.status === 413 ? "big" : "http " + x.status)); };
+      x.onerror = function () { reject(new Error("net")); };
+      x.send(file);
+    });
+  }
+
+  function phoneMessage(s, fallback) { return s && s.message ? s.message : fallback; }
+
+  // Sends [{rel, file}] as one batch of this kind ("game" or "mod"), then lets the phone import it.
+  function send(kind, list) {
+    var total = 0;
+    list.forEach(function (it) { total += it.file.size; });
+    setBusy(true);
+    show(T.sending(0));
+    bar(0);
+    return getStatus().then(function (s) {
+      if (s.state === "importing" || s.state === "ask") throw { text: phoneMessage(s, T.busy) };
+      if (total > s.maxBytes) throw { text: T.tooBig };
+      return post("/begin?kind=" + kind + "&total=" + total);
+    }).then(function (code) {
+      if (code === 409) throw { text: T.busy };
+      if (code === 413) throw { text: T.tooBig };
+      if (code !== 200) throw { text: T.stopped };
+      var sent = 0;
+      var chain = Promise.resolve();
+      list.forEach(function (it) {
+        chain = chain.then(function () {
+          return putFile(it.rel, it.file, function (loaded) {
+            var p = total ? Math.floor((sent + loaded) * 100 / total) : 100;
+            show(T.sending(Math.min(p, 100)));
+            bar(Math.min(p, 100));
+          }).then(function () { sent += it.file.size; });
+        });
+      });
+      return chain;
+    }).then(function () {
+      show(T.sending(100));
+      bar(100);
+      return post("/done");
+    }).then(function (code) {
+      if (code !== 200) throw { text: code === 409 ? T.busy : T.stopped };
+      return waitForPhone();
+    }).catch(function (e) {
+      show(e && e.text ? e.text : (e && e.message === "big" ? T.tooBig : T.stopped), "err");
+      bar(null);
+    }).then(function () { setBusy(false); });
+  }
+
+  // Polls the phone until it says done or error.
+  function waitForPhone() {
+    return new Promise(function (resolve) {
+      var tries = 0;
+      function tick() {
+        getStatus().then(function (s) {
+          if (s.state === "done") { show(T.done, "ok"); bar(null); return resolve(); }
+          if (s.state === "error") { show(phoneMessage(s, T.lookAtPhone), "err"); bar(null); return resolve(); }
+          if (s.state === "waiting" || s.state === "receiving") { show(phoneMessage(s, T.lookAtPhone)); bar(null); return resolve(); }
+          show(s.state === "ask" ? T.ask : phoneMessage(s, T.adding));
+          setTimeout(tick, 700);
+        }).catch(function () {
+          // the phone stopped its server (it is starting the game) or Wi-Fi dropped
+          if (++tries < 3) return setTimeout(tick, 700);
+          show(T.lookAtPhone, "ok");
+          bar(null);
+          resolve();
+        });
+      }
+      tick();
+    });
+  }
+
+  // ---- finding main.pak + properties ----
+
+  function readAll(dirEntry) {
+    return new Promise(function (resolve, reject) {
+      var reader = dirEntry.createReader();
+      var out = [];
+      (function more() {
+        reader.readEntries(function (batch) {
+          if (!batch.length) return resolve(out);
+          out = out.concat(Array.prototype.slice.call(batch));
+          more();
+        }, reject);
+      })();
+    });
+  }
+
+  function fileOf(entry) { return new Promise(function (res, rej) { entry.file(res, rej); }); }
+
+  // every file under a folder entry, as [{rel, entry}] with rel = prefix + its path
+  function walk(dirEntry, prefix) {
+    return readAll(dirEntry).then(function (kids) {
+      return Promise.all(kids.map(function (k) {
+        if (k.isDirectory) return walk(k, prefix + k.name + "/");
+        return [{ rel: prefix + k.name, entry: k }];
+      }));
+    }).then(function (lists) { return [].concat.apply([], lists); });
+  }
+
+  // A folder's children holding main.pak -> [{rel, file}] of main.pak + properties/**, else null.
+  function pickFrom(children) {
+    var pak = null, props = [];
+    children.forEach(function (c) {
+      if (c.isFile && lower(c.name) === "main.pak") pak = c;
+      if (c.isDirectory && lower(c.name) === "properties") props.push(c);
+    });
+    if (!pak) return Promise.resolve(null);
+    return Promise.all(props.map(function (p) { return walk(p, "properties/"); })).then(function (lists) {
+      var all = [{ rel: "main.pak", entry: pak }].concat([].concat.apply([], lists));
+      return Promise.all(all.map(function (it) {
+        return fileOf(it.entry).then(function (f) { return { rel: it.rel, file: f }; });
+      }));
+    });
+  }
+
+  // Breadth-first, at most 3 folders down: the dropped items themselves, the game folder, or its parent.
+  function findInEntries(top) {
+    var level = [top];
+    function step(depth) {
+      if (!level.length || depth > 3) return Promise.resolve(null);
+      var current = level;
+      level = [];
+      var i = 0;
+      function next() {
+        if (i >= current.length) return step(depth + 1);
+        var children = current[i++];
+        return pickFrom(children).then(function (found) {
+          if (found) return found;
+          var dirs = children.filter(function (c) { return c.isDirectory; });
+          return Promise.all(dirs.map(readAll)).then(function (subs) {
+            level = level.concat(subs);
+            return next();
+          });
+        });
+      }
+      return next();
+    }
+    return step(0);
+  }
+
+  // The folder chooser gives a flat list with webkitRelativePath.
+  function findInFlat(files) {
+    var best = null, bestDepth = 1e9;
+    files.forEach(function (f) {
+      var path = f.webkitRelativePath || f.name;
+      var parts = path.split("/");
+      if (lower(parts[parts.length - 1]) === "main.pak" && parts.length < bestDepth) { best = path; bestDepth = parts.length; }
+    });
+    if (best === null) return null;
+    var dir = best.split("/").slice(0, -1).join("/");
+    var prefix = dir ? dir + "/" : "";
+    var out = [];
+    files.forEach(function (f) {
+      var path = f.webkitRelativePath || f.name;
+      if (path.indexOf(prefix) !== 0) return;
+      var rel = path.slice(prefix.length);
+      var parts = rel.split("/");
+      if (parts.length === 1 && lower(parts[0]) === "main.pak") out.unshift({ rel: "main.pak", file: f });
+      else if (parts.length > 1 && lower(parts[0]) === "properties") out.push({ rel: "properties/" + parts.slice(1).join("/"), file: f });
+    });
+    return out;
+  }
+
+  function sendGame(list) {
+    if (!list || !list.length) { show(T.noPak, "err"); bar(null); return; }
+    var hasProps = list.some(function (it) { return it.rel.indexOf("properties/") === 0; });
+    if (!hasProps) { show(T.noProps, "err"); bar(null); return; }
+    send("game", list);
+  }
+
+  function sendMod(file) {
+    if (!file || !isArchive(file.name)) { show(T.notMod, "err"); return; }
+    send("mod", [{ rel: "mod/" + file.name.replace(/[\\/:*?"<>|]/g, "_"), file: file }]);
+  }
+
+  // ---- drag and drop + buttons ----
+
+  function entriesOf(e) {
+    var items = e.dataTransfer && e.dataTransfer.items ? Array.prototype.slice.call(e.dataTransfer.items) : [];
+    var out = [];
+    items.forEach(function (it) {
+      if (it.kind !== "file") return;
+      var en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : (it.getAsEntry ? it.getAsEntry() : null);
+      if (en) out.push(en);
+    });
+    return out;
+  }
+
+  function zone(el, onDrop) {
+    ["dragenter", "dragover"].forEach(function (t) {
+      el.addEventListener(t, function (e) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; el.classList.add("over"); });
+    });
+    el.addEventListener("dragleave", function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove("over"); });
+    el.addEventListener("drop", function (e) {
+      e.preventDefault();
+      el.classList.remove("over");
+      if (busy) return;
+      // entries must be taken now: the drop's item list is gone after this event
+      var entries = entriesOf(e);
+      var files = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files) : [];
+      onDrop(entries, files);
+    });
+  }
+
+  // no accidental "open the dropped file" outside the zones
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  zone(document.getElementById("gameZone"), function (entries, files) {
+    // just the mod file dropped here: send it as the mod
+    var dir = entries.length && entries[0].isDirectory;
+    if (files.length === 1 && !dir && isArchive(files[0].name)) return sendMod(files[0]);
+    if (!entries.length) return sendGame(findInFlat(files));
+    show(T.looking);
+    findInEntries(entries).then(sendGame, function () { show(T.stopped, "err"); });
+  });
+
+  zone(document.getElementById("modZone"), function (entries, files) {
+    if (entries.length && entries[0].isDirectory) return show(T.modOnly, "err");
+    sendMod(files[0]);
+  });
+
+  var folderInput = document.getElementById("folderInput");
+  var modInput = document.getElementById("modInput");
+  document.getElementById("pickFolder").addEventListener("click", function () { folderInput.value = ""; folderInput.click(); });
+  document.getElementById("pickMod").addEventListener("click", function () { modInput.value = ""; modInput.click(); });
+  folderInput.addEventListener("change", function () { sendGame(findInFlat(Array.prototype.slice.call(folderInput.files))); });
+  modInput.addEventListener("change", function () { sendMod(modInput.files[0]); });
+
+  // ask the phone first: is it there, and is it already busy?
+  getStatus().then(function (s) {
+    if (s.state === "importing") show(phoneMessage(s, T.adding));
+    else if (s.state === "ask") show(T.ask);
+    else if (s.state === "error" && s.message) show(s.message, "err");
+  }, function () { show(T.noPhone, "err"); });
+})();
+</script>
+</body>
+</html>

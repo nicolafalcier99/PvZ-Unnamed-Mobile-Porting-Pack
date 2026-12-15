@@ -14,7 +14,7 @@ namespace pvzu {
 enum class GameMode { Vanilla, Unnamed };
 
 struct Settings {
-	GameMode mode = GameMode::Vanilla;  // what the player picked
+	GameMode mode = GameMode::Unnamed;  // what the player picked (new players start in Unnamed, 2026-12-15)
 	std::string language = "en";        // "en" | "zh" (Unnamed text)
 	int speed = 1;                      // play speed 1 or 2 (the HUD's speed button; Unnamed has a speed-up too)
 	std::optional<bool> hd;             // HD art (Mod/HdArt.h): unset = on when an HD pack is installed
@@ -34,7 +34,7 @@ const char* UserDataDirName(GameMode mode);
 // "<dir>/<file>" relative to the app data folder; just "<dir>" for an empty file.
 std::string UserDataPath(GameMode mode, std::string_view file);
 
-// Missing or unreadable file, or unknown values -> defaults (Vanilla, "en").
+// Missing or unreadable file, or unknown values -> defaults (Unnamed, "en"); only "vanilla" picks Vanilla.
 Settings LoadSettings(const std::filesystem::path& file);
 bool SaveSettings(const std::filesystem::path& file, const Settings& settings);
 
