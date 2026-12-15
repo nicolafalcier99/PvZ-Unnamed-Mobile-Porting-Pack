@@ -132,6 +132,8 @@ To bring them back: **Manage Data** → **Restore saves**, and pick that file.
 2. Install the new `.apk` from [Releases](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack/releases/latest), like in [Step 1](#step-1-install-the-app).
 3. If Android says **App not installed**, uninstall the old app first, install the new one, send the game again (Step 2), and restore your saves.
 
+**Coming from version 1.0.0?** Android won't install the new version over it, so you have to uninstall 1.0.0 first. Back up your saves before you do, but know that 1.0.0 only backs up the normal game, not your Unnamed Mode progress. That progress starts over, sorry. From 1.1.0 on, the backup keeps both.
+
 ## Problems and fixes
 
 | What you see | What to do |
