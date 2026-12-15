@@ -95,7 +95,7 @@ Without this, you play the mod's plants, zombies, levels and modes with the norm
 1. Get the mod file `[1.3beta2].7z` from the mod's authors. Their [official channel](https://pd.qq.com/g/pd14120971) links to their [official download](https://pan.quark.cn/s/ebb7985cf0b9). The pages are in Chinese.
 2. Take **1.3beta2**, not a newer version. This app follows 1.3beta2. A newer one works, but some pictures may look wrong (the app asks first).
 3. Give it to the app, one of two ways:
-   - **From your computer:** do Step 2 again and drop the `.7z` file on the page, in the part that says "Optional".
+   - **From your computer:** hold your finger on the **PvZ Unnamed** app icon, tap **Manage Data** (or **Manage Resources & Saves**), then **Send files from my computer**. Open the address it shows on your computer and drop the `.7z` file on the page, in the part that says "Optional".
    - **On your phone:** copy the file to your phone, open the game, tap **Options** on the main menu, then **Add Mod Art**, and pick the file.
 
 The game restarts by itself with the new art and music.
@@ -121,7 +121,7 @@ The game restarts by itself with the new art and music.
 **If you uninstall the app, your saves are deleted.** Back them up before you uninstall or update:
 
 1. Hold your finger on the **PvZ Unnamed** app icon.
-2. Tap **Manage Data**.
+2. Tap **Manage Data** (some phones show **Manage Resources & Saves**).
 3. Tap **Back up saves** and save the file somewhere safe, for example Google Drive.
 
 To bring them back: **Manage Data** → **Restore saves**, and pick that file.
