@@ -1,29 +1,42 @@
 # PvZ Unnamed for phones
 
-Play the Chinese *Plants vs. Zombies* mod **"Unnamed"** (植物大战僵尸无名版) 1.3beta2 on Android, with a layout made for
-touch screens. Built on [PvZ-Portable](https://github.com/wszqkzqk/PvZ-Portable). You bring your own copy of the game.
+Play the Chinese *Plants vs. Zombies* mod **"Unnamed"** (植物大战僵尸无名版) on your Android phone, with controls made
+for touch screens. Free. You need your own copy of *Plants vs. Zombies: Game of the Year Edition* on a Windows
+computer (Steam or EA app).
 
-## Install on Android
+**[Download the app](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack/releases/latest)** ·
+**[Step-by-step guide](GUIDE.md)** ·
+**[Problems and fixes](GUIDE.md#problems-and-fixes)**
 
-**You need:** an Android phone (64-bit, Android 7 or newer) and the game files from your own copy of
-*Plants vs. Zombies: Game of the Year Edition* (Steam or EA).
+## Play in 3 steps
 
-1. **Get your game files.** On your computer, open the game's folder (Steam: right-click the game, then
-   **Manage → Browse local files**). Put `main.pak` and the `properties` folder into one ZIP file and copy it to
-   your phone.
-2. **Install the app.** On your phone, download `PvZ-Unnamed-<version>-arm64.apk` from
-   [Releases](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack/releases/latest) and open it.
-   If Android asks, allow installing apps from your browser or file manager.
-3. **Add the game files.** Start the app. It asks for your game files: pick the ZIP from step 1.
-4. **Turn on the mod.** In the game, open **Options**, turn on **Unnamed Mode**, and restart the app.
+1. **Install the app** on your phone: tap the `.apk` file on the
+   [Releases page](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack/releases/latest).
+2. **Open it** and tap **Send from my computer**. It shows an address.
+3. **On your computer**, type that address into the browser and drag your *Plants vs. Zombies* folder onto the page.
 
-That's it: you play the mod's rules (its plants, zombies, levels and modes) with the normal game's look.
+The game starts on your phone by itself. Stuck on a warning or a step? The [guide](GUIDE.md) shows what to tap.
 
-**Optional: the mod's own art and music.** If you have the Unnamed 1.3beta2 ZIP from the mod's authors, open
-**Options** from the main menu, tap **Import Unnamed ZIP** and pick it, then close and reopen the app. Only its pictures, sounds and music are copied; nothing
-from it is run. Turn on **Chinese Text** in Options if you want the mod's Chinese text too.
+Android 8 or newer, 64-bit. There is no iPhone version. The app installs next to upstream PvZ-Portable and doesn't
+touch its saves.
 
-The app installs next to upstream PvZ-Portable and doesn't touch its saves.
+## What is included, and what isn't
+
+This repository and the app hold code and the mod's rule numbers only. There are no images, sounds, music, fonts,
+reanimations or `main.pak`, from EA or from the mod, which is why you add your own game files.
+
+None of the mod's own text is included either (Almanac descriptions, tooltips, Crazy Dave's lines, level messages,
+button jokes), nor our English translations of it, until the mod's authors agree. So:
+
+- With **Chinese Text** on, the game reads the mod's text from the mod file you added, so it looks like the mod.
+- In English, the normal PopCap text is shown where the mod changed it, and a few messages in the mod's levels and
+  modes use short English lines built into the code. Plant, zombie and mode names are kept, and the 26 mod-only
+  plants have Almanac pages and hints written for this port.
+
+The game has two modes, switched in **Options → Unnamed Mode** (it starts in Unnamed): **Vanilla** plays exactly
+like upstream PvZ-Portable; **Unnamed** loads the mod's rules from
+the data pack in [PvZ-Unnamed-Mobile-Porting-Pack-Data](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack-Data),
+which is already inside the APK.
 
 ## Credits
 
@@ -38,30 +51,13 @@ The app installs next to upstream PvZ-Portable and doesn't touch its saves.
 This project is **not affiliated with or endorsed by** PopCap Games, Electronic Arts, the PvZ-Portable project or
 the authors of the Unnamed mod.
 
-## What is included, and what isn't
-
-This repository and the app hold code and the mod's rule numbers only. There are no images, sounds, music, fonts,
-reanimations or `main.pak`, from EA or from the mod, which is why you add your own game files.
-
-None of the mod's own text is included either (Almanac descriptions, tooltips, Crazy Dave's lines, level messages,
-button jokes), nor our English translations of it, until the mod's authors agree. So:
-
-- With **Chinese Text** on, the game reads the mod's text from your imported ZIP, so it looks like the mod.
-- In English, the normal PopCap text is shown where the mod changed it, and a few messages in the mod's levels and
-  modes use short English lines built into the code. Plant, zombie and mode names are kept, and the 26 mod-only
-  plants have Almanac pages and hints written for this port.
-
-The game has two modes: **Vanilla** plays exactly like upstream PvZ-Portable; **Unnamed** loads the mod's rules from
-the data pack in [PvZ-Unnamed-Mobile-Porting-Pack-Data](https://github.com/nicolafalcier99/PvZ-Unnamed-Mobile-Porting-Pack-Data),
-which is already inside the APK.
-
 ## Where the app keeps its files (Android)
 
 - Game files: `Android/data/io.github.pvzunnamed.port/files/`
 - The mod's art and music: `files/mods/unnamed/assets/`; the data pack: `files/mods/unnamed/`
 - Optional HD art packs you make yourself: `files/hd/` and `files/hd-unnamed/`
 
-The ZIP import is also reachable by long-pressing the app icon and opening **Manage Data**.
+Long-press the app icon and open **Manage Data** to add files again or to back up and restore saves.
 
 ## For developers: build it yourself
 
@@ -120,4 +116,5 @@ Tests that read the pack look for `PVZU_PACK_DIR` (default `~/pvz-unnamed-pack`)
 ## License
 
 LGPL-3.0-or-later, as upstream (see `LICENSE` and `COPYING`). Vendored: doctest (MIT), nlohmann/json (MIT), the
-Gradle wrapper (Apache-2.0).
+Gradle wrapper (Apache-2.0). The Android app also uses Apache Commons Compress (Apache-2.0; its NOTICE and LICENSE
+ship in the APK under `assets/licenses/`) and XZ for Java (0BSD) to open `.7z` files.
