@@ -54,10 +54,10 @@ ImportMessage ImportDoneMessage(const ImportResult& theResult, bool theUnnamedOn
 		m.title = "Import Failed";
 		if (theResult.error.empty()) {
 			m.bodyKey = "PVZU_IMPORT_FAILED";
-			m.bodyTemplate = "Could not import that zip.\nPick the Unnamed zip\nand try again.";
+			m.bodyTemplate = "Could not add that file.\nPick the mod's file\nand try again.";
 		} else {
 			m.bodyKey = "PVZU_IMPORT_FAILED_WHY";
-			m.bodyTemplate = "Could not import that zip:\n{error}";
+			m.bodyTemplate = "Could not add that file:\n{error}";
 		}
 		break;
 	case ImportOutcome::Imported:

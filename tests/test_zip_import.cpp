@@ -56,6 +56,15 @@ TEST_CASE("FailedImportShowsTheReason") {
 	CHECK(n.body.find(":\n") == std::string::npos);
 }
 
+TEST_CASE("FailedImportDoesNotCallEveryFileAZip") {
+	// the mod usually comes as a .7z, and a folder can be picked too: the message must not say "zip"
+	const ImportMessage m = ImportDoneMessage({ImportOutcome::Failed, 0, "This phone can't unpack this file."}, true);
+	CHECK(m.body.find("zip") == std::string::npos);
+	CHECK(m.body.find("can't unpack this file") != std::string::npos);
+	const ImportMessage n = ImportDoneMessage({ImportOutcome::Failed, 0, ""}, true);
+	CHECK(n.body.find("zip") == std::string::npos);
+}
+
 TEST_CASE("ImportedWithUnnamedOffSaysTurnItOnAndRestart") {
 	const ImportMessage m = ImportDoneMessage({ImportOutcome::Imported, 4321, ""}, false);
 	CHECK(m.reply == ImportReply::TurnOnAndRestart);
